@@ -16,11 +16,7 @@ import UploadPage from './pages/UploadPage';
 /* ================= ROOT ROUTE ================= */
 
 export const rootRoute = createRootRoute({
-  component: () => (
-    <Layout>
-      <Outlet />
-    </Layout>
-  ),
+  component: () => <Layout />,
 });
 
 /* ================= PUBLIC ROUTES ================= */

@@ -6,10 +6,8 @@ import type {
   Comment,
   Message,
   MediaUploadRequest,
+  PrincipalId,
 } from '../backend';
-import { Principal } from '@icp-sdk/core/principal';
-
-/* ================= USER PROFILE ================= */
 
 export function useGetCallerUserProfile() {
   const { actor, isFetching: actorFetching } = useActor();
@@ -27,6 +25,7 @@ export function useGetCallerUserProfile() {
   return {
     ...query,
     isLoading: actorFetching || query.isLoading,
+    isFetched: query.isFetched,
   };
 }
 
@@ -35,13 +34,7 @@ export function useCreateOrUpdateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      username,
-      bio,
-    }: {
-      username: string;
-      bio: string;
-    }) => {
+    mutationFn: async ({ username, bio }: { username: string; bio: string }) => {
       if (!actor) throw new Error('Actor not available');
       return actor.createOrUpdateProfile(username, bio);
     },
@@ -51,11 +44,23 @@ export function useCreateOrUpdateProfile() {
   });
 }
 
-/* ================= POSTS ================= */
+export function useSaveCallerUserProfile() {
+  const { actor } = useActor();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (profile: UserProfile) => {
+      if (!actor) throw new Error('Actor not available');
+      return actor.saveCallerUserProfile(profile);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['currentUserProfile'] });
+    },
+  });
+}
 
 export function useGetAllPosts() {
   const { actor, isFetching } = useActor();
-
   return useQuery<Post[]>({
     queryKey: ['allPosts'],
     queryFn: async () => (actor ? actor.getAllPosts() : []),
@@ -65,7 +70,6 @@ export function useGetAllPosts() {
 
 export function useGetTrendingPosts() {
   const { actor, isFetching } = useActor();
-
   return useQuery<Post[]>({
     queryKey: ['trendingPosts'],
     queryFn: async () => (actor ? actor.getTrendingPosts() : []),
@@ -75,7 +79,6 @@ export function useGetTrendingPosts() {
 
 export function useGetShortVideos() {
   const { actor, isFetching } = useActor();
-
   return useQuery<Post[]>({
     queryKey: ['shortVideos'],
     queryFn: async () => (actor ? actor.getShortVideos() : []),
@@ -83,9 +86,8 @@ export function useGetShortVideos() {
   });
 }
 
-export function useGetUserPosts(userPrincipal: Principal | null) {
+export function useGetUserPosts(userPrincipal: PrincipalId | null) {
   const { actor, isFetching } = useActor();
-
   return useQuery<Post[]>({
     queryKey: ['userPosts', userPrincipal?.toString()],
     queryFn: async () => {
@@ -96,12 +98,9 @@ export function useGetUserPosts(userPrincipal: Principal | null) {
   });
 }
 
-/* ================= MUTATIONS ================= */
-
 export function useUploadMedia() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: async (request: MediaUploadRequest) => {
       if (!actor) throw new Error('Actor not available');
@@ -119,7 +118,6 @@ export function useUploadMedia() {
 export function useDeletePost() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: async (postId: bigint) => {
       if (!actor) throw new Error('Actor not available');
@@ -137,7 +135,6 @@ export function useDeletePost() {
 export function useLikePost() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: async (postId: bigint) => {
       if (!actor) throw new Error('Actor not available');
@@ -152,27 +149,16 @@ export function useLikePost() {
   });
 }
 
-/* ================= COMMENTS ================= */
-
 export function useCommentOnPost() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: async ({
-      postId,
-      content,
-    }: {
-      postId: bigint;
-      content: string;
-    }) => {
+    mutationFn: async ({ postId, content }: { postId: bigint; content: string }) => {
       if (!actor) throw new Error('Actor not available');
       return actor.commentOnPost(postId, content);
     },
     onSuccess: (_, { postId }) => {
-      queryClient.invalidateQueries({
-        queryKey: ['postComments', postId.toString()],
-      });
+      queryClient.invalidateQueries({ queryKey: ['postComments', postId.toString()] });
       queryClient.invalidateQueries({ queryKey: ['allPosts'] });
     },
   });
@@ -180,7 +166,6 @@ export function useCommentOnPost() {
 
 export function useGetPostComments(postId: bigint | null) {
   const { actor, isFetching } = useActor();
-
   return useQuery<Comment[]>({
     queryKey: ['postComments', postId?.toString()],
     queryFn: async () => {
@@ -191,11 +176,8 @@ export function useGetPostComments(postId: bigint | null) {
   });
 }
 
-/* ================= MESSAGES ================= */
-
-export function useGetMessages(otherUser: Principal | null) {
+export function useGetMessages(otherUser: PrincipalId | null) {
   const { actor, isFetching } = useActor();
-
   return useQuery<Message[]>({
     queryKey: ['messages', otherUser?.toString()],
     queryFn: async () => {
@@ -209,22 +191,13 @@ export function useGetMessages(otherUser: Principal | null) {
 export function useSendMessage() {
   const { actor } = useActor();
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: async ({
-      receiver,
-      content,
-    }: {
-      receiver: Principal;
-      content: string;
-    }) => {
+    mutationFn: async ({ receiver, content }: { receiver: PrincipalId; content: string }) => {
       if (!actor) throw new Error('Actor not available');
       return actor.sendMessage(receiver, content);
     },
     onSuccess: (_, { receiver }) => {
-      queryClient.invalidateQueries({
-        queryKey: ['messages', receiver.toString()],
-      });
+      queryClient.invalidateQueries({ queryKey: ['messages', receiver.toString()] });
     },
   });
 }
